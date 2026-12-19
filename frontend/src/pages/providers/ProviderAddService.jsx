@@ -18,8 +18,8 @@ const initialFormData = {
 export default function ProviderAddService() {
   const navigate = useNavigate();
 
-  const token = sessionStorage.getItem("token");
-
+  // const token = sessionStorage.getItem("token");
+const token = localStorage.getItem("token");
   const [formData, setFormData] = useState(initialFormData);
   const [categories, setCategories] = useState([]);
   const [areas, setAreas] = useState([]);
