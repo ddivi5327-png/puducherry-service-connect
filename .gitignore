@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build files
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Uploaded files
+backend/uploads/
+
+# Test password reset script
+/backend/resetTestProviderPassword.js
+
+# OS files
+.DS_Store
+Thumbs.db
