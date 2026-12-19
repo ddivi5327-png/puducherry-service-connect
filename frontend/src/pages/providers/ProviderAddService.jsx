@@ -1,37 +1,33 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const MAX_IMAGES = 5;
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const initialFormData = {
+  serviceName: "",
+  category: "",
+  description: "",
+  pricingDetails: "",
+  price: "",
+  coverageType: "All Puducherry",
+  serviceAreas: [],
+};
 
 export default function ProviderAddService() {
   const navigate = useNavigate();
 
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("token");
 
+  const [formData, setFormData] = useState(initialFormData);
   const [categories, setCategories] = useState([]);
   const [areas, setAreas] = useState([]);
 
+  const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-
-  const [formData, setFormData] = useState({
-    serviceName: "",
-    category: "",
-    description: "",
-    pricingDetails: "",
-    price: "",
-    coverageType: "All Puducherry",
-    serviceAreas: [],
-  });
-
-  const [images, setImages] = useState([]);
 
   useEffect(() => {
     if (!token) {
@@ -39,10 +35,10 @@ export default function ProviderAddService() {
       return;
     }
 
-    loadFormData();
+    fetchFormData();
   }, []);
 
-  async function loadFormData() {
+  const fetchFormData = async () => {
     try {
       setLoadingData(true);
       setError("");
@@ -57,51 +53,57 @@ export default function ProviderAddService() {
 
       if (!categoryResponse.ok) {
         throw new Error(
-          categoryData.message || "Unable to load categories."
+          categoryData.message || "Failed to load categories."
         );
       }
 
       if (!areaResponse.ok) {
-        throw new Error(areaData.message || "Unable to load areas.");
+        throw new Error(areaData.message || "Failed to load areas.");
       }
 
-      const categoryList =
-        categoryData.categories ||
-        categoryData.data ||
-        [];
-
-      const areaList =
-        areaData.areas ||
-        areaData.data ||
-        [];
-
       setCategories(
-        Array.isArray(categoryList) ? categoryList : []
+        Array.isArray(categoryData)
+          ? categoryData
+          : categoryData.categories || categoryData.data || []
       );
 
       setAreas(
-        Array.isArray(areaList) ? areaList : []
+        Array.isArray(areaData)
+          ? areaData
+          : areaData.areas || areaData.data || []
       );
     } catch (err) {
       setError(err.message || "Unable to load form data.");
     } finally {
       setLoadingData(false);
     }
-  }
+  };
 
-  function handleChange(event) {
-    const { name, value } = event.target;
+  const handleChange = (e) => {
+    const { name, value } = e.target;
 
     setFormData((previous) => ({
       ...previous,
       [name]: value,
     }));
-  }
 
-  function handleAreaChange(areaId) {
+    setError("");
+    setSuccess("");
+  };
+
+  const handleCoverageChange = (e) => {
+    const value = e.target.value;
+
+    setFormData((previous) => ({
+      ...previous,
+      coverageType: value,
+      serviceAreas: value === "All Puducherry" ? [] : previous.serviceAreas,
+    }));
+  };
+
+  const handleAreaChange = (areaId) => {
     setFormData((previous) => {
-      const alreadySelected =
-        previous.serviceAreas.includes(areaId);
+      const alreadySelected = previous.serviceAreas.includes(areaId);
 
       return {
         ...previous,
@@ -110,215 +112,103 @@ export default function ProviderAddService() {
           : [...previous.serviceAreas, areaId],
       };
     });
-  }
+  };
 
-  function handleCoverageChange(event) {
-    const value = event.target.value;
-
-    setFormData((previous) => ({
-      ...previous,
-      coverageType: value,
-      serviceAreas: [],
-    }));
-  }
-
-  function handleImageChange(event) {
-    const selectedFiles = Array.from(event.target.files || []);
-
-    setError("");
-
-    if (images.length + selectedFiles.length > MAX_IMAGES) {
-      setError(`You can upload a maximum of ${MAX_IMAGES} images.`);
-      event.target.value = "";
-      return;
-    }
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
-    for (const file of selectedFiles) {
-      if (!allowedTypes.includes(file.type)) {
-        setError("Only JPG, PNG and WebP images are allowed.");
-        event.target.value = "";
-        return;
-      }
-
-      if (file.size > MAX_IMAGE_SIZE) {
-        setError("Each image must be smaller than 5 MB.");
-        event.target.value = "";
-        return;
-      }
-    }
-
-    setImages((previous) => [...previous, ...selectedFiles]);
-    event.target.value = "";
-  }
-
-  function removeImage(index) {
-    setImages((previous) =>
-      previous.filter((_, imageIndex) => imageIndex !== index)
-    );
-  }
-
-  async function uploadServiceImages(serviceId) {
-    if (images.length === 0) return;
-
-    const imageData = new FormData();
-
-    images.forEach((image) => {
-      imageData.append("images", image);
-    });
-
-    const response = await fetch(
-      `${API_BASE_URL}/api/uploads/${serviceId}/service-images`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: imageData,
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message || "Service was created, but image upload failed."
-      );
-    }
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    setError("");
-    setSuccess("");
-
+  const validateForm = () => {
     if (!formData.serviceName.trim()) {
-      setError("Enter a service name.");
-      return;
+      return "Please enter the service name.";
     }
 
     if (!formData.category) {
-      setError("Select a category.");
-      return;
+      return "Please select a category.";
     }
 
     if (!formData.description.trim()) {
-      setError("Enter a service description.");
-      return;
+      return "Please enter the service description.";
     }
 
     if (!formData.pricingDetails.trim()) {
-      setError("Enter your pricing details.");
-      return;
+      return "Please enter the pricing details.";
     }
 
     if (
-      formData.price !== "" &&
-      (!Number.isFinite(Number(formData.price)) ||
-        Number(formData.price) < 0)
+      formData.price === "" ||
+      Number.isNaN(Number(formData.price)) ||
+      Number(formData.price) < 0
     ) {
-      setError("Enter a valid price.");
-      return;
+      return "Please enter a valid service price.";
     }
 
     if (
       formData.coverageType === "Selected Areas" &&
       formData.serviceAreas.length === 0
     ) {
-      setError("Select at least one service area.");
+      return "Please select at least one service area.";
+    }
+
+    return "";
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    const validationError = validateForm();
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     try {
-      setSaving(true);
+      setLoading(true);
 
-      const payload = {
-        serviceName: formData.serviceName.trim(),
-        category: formData.category,
-        description: formData.description.trim(),
-        pricingDetails: formData.pricingDetails.trim(),
-        price:
-          formData.price === ""
-            ? null
-            : Number(formData.price),
-        coverageType: formData.coverageType,
-        serviceAreas:
-          formData.coverageType === "Selected Areas"
-            ? formData.serviceAreas
-            : [],
-      };
-
-      // Step 1: Create the service.
-      const response = await fetch(
-        `${API_BASE_URL}/api/services`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}/api/services`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          serviceName: formData.serviceName.trim(),
+          category: formData.category,
+          description: formData.description.trim(),
+          pricingDetails: formData.pricingDetails.trim(),
+          price: Number(formData.price),
+          coverageType: formData.coverageType,
+          serviceAreas:
+            formData.coverageType === "All Puducherry"
+              ? []
+              : formData.serviceAreas,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to create service."
-        );
+        throw new Error(data.message || "Failed to create service.");
       }
 
-      const createdService =
-        data.service ||
-        data.data?.service ||
-        data.data;
+      setSuccess("Service added successfully!");
 
-      const serviceId =
-        createdService?._id ||
-        data.service?._id;
-
-      if (!serviceId) {
-        throw new Error(
-          "Service was created, but its ID was not returned. Check My Services."
-        );
-      }
-
-      // Step 2: Upload images after service creation.
-      if (images.length > 0) {
-        await uploadServiceImages(serviceId);
-      }
-
-      setSuccess("Service added successfully.");
+      setFormData(initialFormData);
 
       setTimeout(() => {
         navigate("/provider/services");
       }, 1000);
     } catch (err) {
       setError(err.message || "Something went wrong.");
-
-      if (
-        err.message?.toLowerCase().includes("profile")
-      ) {
-        setError(
-          `${err.message} Complete your provider profile before adding a service.`
-        );
-      }
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
-  }
+  };
 
   if (loadingData) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm font-medium text-slate-600">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <p className="text-slate-600 dark:text-slate-300">
           Loading service form...
         </p>
       </div>
@@ -326,345 +216,240 @@ export default function ProviderAddService() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 dark:bg-slate-950 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl">
         <div className="mb-8">
-          <Link
-            to="/provider/services"
-            className="text-sm font-semibold text-blue-700 hover:text-blue-900"
+          <button
+            type="button"
+            onClick={() => navigate("/provider/services")}
+            className="mb-5 text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
           >
             ← Back to My Services
-          </Link>
+          </button>
 
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Add New Service
           </h1>
 
-          <p className="mt-2 text-sm text-slate-500">
-            Add your service details so customers in Puducherry
-            can find and contact you.
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Add your service details so customers can find and contact you.
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-6"
+          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8"
         >
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
               {error}
             </div>
           )}
 
           {success && (
-            <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+            <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
               {success}
             </div>
           )}
 
-          {/* Basic information */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">
-              Service Information
-            </h2>
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Service Name *
+            </label>
 
-            <div className="mt-5 space-y-5">
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Service Name *
-                </label>
+            <input
+              type="text"
+              name="serviceName"
+              value={formData.serviceName}
+              onChange={handleChange}
+              placeholder="Example: Electrical Wiring and Repair"
+              maxLength={100}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-950"
+            />
+          </div>
 
-                <input
-                  type="text"
-                  name="serviceName"
-                  value={formData.serviceName}
-                  onChange={handleChange}
-                  placeholder="Example: Electrical Wiring and Repair"
-                  maxLength={100}
-                  required
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Service Category *
+            </label>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Category *
-                </label>
+            <select
+              name="category"
+              value={formData.category}
+              onChange={handleChange}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-950"
+            >
+              <option value="">Select a category</option>
 
-                <select
-                  name="category"
-                  value={formData.category}
-                  onChange={handleChange}
-                  required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+              {categories.map((category) => (
+                <option
+                  key={category._id || category.id}
+                  value={category._id || category.id}
                 >
-                  <option value="">Select a category</option>
+                  {category.name || category.categoryName}
+                </option>
+              ))}
+            </select>
+          </div>
 
-                  {categories.map((category) => (
-                    <option
-                      key={category._id}
-                      value={category._id}
-                    >
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Service Description *
+            </label>
 
-                {categories.length === 0 && (
-                  <p className="mt-2 text-xs text-amber-700">
-                    No categories were returned by the server.
-                  </p>
-                )}
-              </div>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows={5}
+              maxLength={2000}
+              placeholder="Describe your service, experience and the work you provide..."
+              className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-950"
+            />
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Description *
-                </label>
-
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  placeholder="Describe your service, experience and the work you provide..."
-                  rows={5}
-                  maxLength={1000}
-                  required
-                  className="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                />
-
-                <p className="mt-1 text-right text-xs text-slate-400">
-                  {formData.description.length}/1000
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Pricing */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">
-              Pricing Information
-            </h2>
-
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Starting Price (₹)
-                </label>
-
-                <input
-                  type="number"
-                  name="price"
-                  value={formData.price}
-                  onChange={handleChange}
-                  placeholder="Example: 500"
-                  min="0"
-                  step="0.01"
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                />
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Leave empty if the price depends on the work.
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Pricing Details *
-                </label>
-
-                <input
-                  type="text"
-                  name="pricingDetails"
-                  value={formData.pricingDetails}
-                  onChange={handleChange}
-                  placeholder="Example: Per visit / Per hour"
-                  required
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Coverage */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">
-              Service Coverage
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Select the areas where you provide this service.
+            <p className="mt-1 text-right text-xs text-slate-400">
+              {formData.description.length}/2000
             </p>
+          </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-blue-400">
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Pricing Details *
+            </label>
+
+            <input
+              type="text"
+              name="pricingDetails"
+              value={formData.pricingDetails}
+              onChange={handleChange}
+              placeholder="Example: Price depends on the work"
+              maxLength={300}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-950"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Starting Price (₹) *
+            </label>
+
+            <input
+              type="number"
+              name="price"
+              value={formData.price}
+              onChange={handleChange}
+              min="0"
+              step="0.01"
+              placeholder="Enter starting price"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-950"
+            />
+          </div>
+
+          <div>
+            <label className="mb-3 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+              Service Coverage *
+            </label>
+
+            <div className="space-y-3">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-indigo-400 dark:border-slate-700">
                 <input
                   type="radio"
                   name="coverageType"
                   value="All Puducherry"
-                  checked={
-                    formData.coverageType === "All Puducherry"
-                  }
+                  checked={formData.coverageType === "All Puducherry"}
                   onChange={handleCoverageChange}
-                  className="mt-1 accent-blue-600"
+                  className="mt-1 accent-indigo-600"
                 />
 
                 <span>
-                  <span className="block text-sm font-semibold text-slate-800">
+                  <span className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                     All Puducherry
                   </span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    Available throughout Puducherry.
+                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    I provide this service throughout Puducherry.
                   </span>
                 </span>
               </label>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-blue-400">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-indigo-400 dark:border-slate-700">
                 <input
                   type="radio"
                   name="coverageType"
                   value="Selected Areas"
-                  checked={
-                    formData.coverageType === "Selected Areas"
-                  }
+                  checked={formData.coverageType === "Selected Areas"}
                   onChange={handleCoverageChange}
-                  className="mt-1 accent-blue-600"
+                  className="mt-1 accent-indigo-600"
                 />
 
                 <span>
-                  <span className="block text-sm font-semibold text-slate-800">
+                  <span className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                     Selected Areas
                   </span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    Choose only the areas you serve.
+                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    I provide this service only in selected areas.
                   </span>
                 </span>
               </label>
             </div>
+          </div>
 
-            {formData.coverageType === "Selected Areas" && (
-              <div className="mt-5 rounded-xl bg-slate-50 p-4">
-                <h3 className="mb-3 text-sm font-semibold text-slate-800">
-                  Select Service Areas *
-                </h3>
+          {formData.coverageType === "Selected Areas" && (
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <label className="mb-3 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                Select Service Areas *
+              </label>
 
-                {areas.length === 0 ? (
-                  <p className="text-sm text-amber-700">
-                    No areas were returned by the server.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                    {areas.map((area) => (
+              {areas.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  No service areas are currently available.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {areas.map((area) => {
+                    const areaId = area._id || area.id;
+                    const areaName = area.name || area.areaName;
+
+                    return (
                       <label
-                        key={area._id}
-                        className="flex cursor-pointer items-center gap-2 text-sm text-slate-700"
+                        key={areaId}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700 transition hover:bg-indigo-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         <input
                           type="checkbox"
-                          checked={formData.serviceAreas.includes(
-                            area._id
-                          )}
-                          onChange={() =>
-                            handleAreaChange(area._id)
-                          }
-                          className="h-4 w-4 rounded accent-blue-600"
+                          checked={formData.serviceAreas.includes(areaId)}
+                          onChange={() => handleAreaChange(areaId)}
+                          className="h-4 w-4 accent-indigo-600"
                         />
 
-                        {area.name}
+                        {areaName}
                       </label>
-                    ))}
-                  </div>
-                )}
+                    );
+                  })}
+                </div>
+              )}
 
-                <p className="mt-3 text-xs text-slate-500">
-                  {formData.serviceAreas.length} area(s) selected
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* Images */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">
-              Service Images
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Upload up to 5 photos of your work. JPG, PNG and
-              WebP formats, maximum 5 MB each.
-            </p>
-
-            <div className="mt-5">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center transition hover:border-blue-400 hover:bg-blue-50">
-                <span className="text-3xl text-slate-400">
-                  +
-                </span>
-
-                <span className="mt-2 text-sm font-semibold text-slate-700">
-                  Choose Images
-                </span>
-
-                <span className="mt-1 text-xs text-slate-500">
-                  {images.length}/{MAX_IMAGES} images selected
-                </span>
-
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={handleImageChange}
-                  disabled={images.length >= MAX_IMAGES}
-                  className="hidden"
-                />
-              </label>
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Selected areas: {formData.serviceAreas.length}
+              </p>
             </div>
+          )}
 
-            {images.length > 0 && (
-              <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
-                {images.map((image, index) => (
-                  <div
-                    key={`${image.name}-${index}`}
-                    className="relative"
-                  >
-                    <img
-                      src={URL.createObjectURL(image)}
-                      alt={`Service preview ${index + 1}`}
-                      className="h-28 w-full rounded-xl object-cover"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => removeImage(index)}
-                      className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow hover:bg-red-700"
-                      aria-label="Remove image"
-                    >
-                      ×
-                    </button>
-
-                    <p className="mt-1 truncate text-xs text-slate-500">
-                      {image.name}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Submit */}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Link
-              to="/provider/services"
-              className="rounded-xl border border-slate-300 px-6 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              Cancel
-            </Link>
-
+          <div className="border-t border-slate-200 pt-5 dark:border-slate-800">
             <button
               type="submit"
-              disabled={saving}
-              className="rounded-xl bg-blue-700 px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={loading}
+              className="w-full rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? "Saving Service..." : "Add Service"}
+              {loading ? "Adding Service..." : "Add Service"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("/provider/services")}
+              disabled={loading}
+              className="mt-3 w-full rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Cancel
             </button>
           </div>
         </form>

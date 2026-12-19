@@ -243,7 +243,7 @@ describe("Customer Reviews API", () => {
         comment: "Trying to update this review.",
       });
 
-    expect(response.statusCode).toBe(404);
+    expect(response.statusCode).toBe(403);
     expect(response.body.success).toBe(false);
   });
 

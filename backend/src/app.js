@@ -1,7 +1,6 @@
 
 const express = require("express");
 const cors = require("cors");
-const path = require("path");
 
 const {
   notFound,
@@ -12,7 +11,6 @@ const {
 const authRoutes = require("./routes/authRoutes");
 const providerRoutes = require("./routes/providerRoutes");
 const serviceRoutes = require("./routes/serviceRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const areaRoutes = require("./routes/areaRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
@@ -27,7 +25,6 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/providers", providerRoutes);
 app.use("/api/services", serviceRoutes);
-app.use("/api/uploads", uploadRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/areas", areaRoutes);
 app.use("/api/reviews", reviewRoutes);
@@ -39,12 +36,6 @@ app.get("/api/health", (req, res) => {
     message: "Backend is working correctly",
   });
 });
-
-// Serve uploaded images
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "../uploads"))
-);
 
 // Error handling middleware
 app.use(notFound);

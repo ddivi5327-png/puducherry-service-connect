@@ -35,6 +35,13 @@ const reviewSchema = new mongoose.Schema(
       maxlength: 1000,
     },
 
+    // Hashed token used to manage the review
+    managementTokenHash: {
+      type: String,
+      select: false,
+      default: null,
+    },
+
     isDeleted: {
       type: Boolean,
       default: false,

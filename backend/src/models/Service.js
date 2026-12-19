@@ -51,25 +51,6 @@ const serviceSchema = new mongoose.Schema(
       default: [],
     },
 
-    images: {
-      type: [
-        {
-          imageUrl: {
-            type: String,
-            required: true,
-          },
-          isMain: {
-            type: Boolean,
-            default: false,
-          },
-        },
-      ],
-      validate: {
-        validator: (images) => images.length <= 5,
-        message: "A service can have a maximum of 5 images.",
-      },
-    },
-
     visibility: {
       type: String,
       enum: ["Visible", "Hidden"],
